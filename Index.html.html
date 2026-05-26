@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reto de Servicio al Cliente</title>
+    <style>
+        :root {
+            --primary: #2C3E50;
+            --secondary: #18BC9C;
+            --danger: #E74C3C;
+            --background: #ECF0F1;
+            --text: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        #game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 90%;
+            text-align: center;
+        }
+        h1, h2 { color: var(--primary); }
+        .hidden { display: none !important; }
+        .btn {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            transition: background 0.3s;
+        }
+        .btn:hover { background-color: #128f76; }
+        .option-btn {
+            display: block;
+            width: 100%;
+            background-color: #f8f9fa;
+            color: var(--text);
+            border: 2px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+        .option-btn:hover {
+            border-color: var(--secondary);
+            background-color: #e9f7f5;
+        }
+        #timer-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #ddd;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        #timer-progress {
+            height: 100%;
+            width: 100%;
+            background-color: var(--secondary);
+            transition: width 1s linear, background-color 0.3s;
+        }
+        .time-warning { background-color: var(--danger) !important; }
+        #feedback-box {
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .feedback-correct { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .feedback-wrong { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <h1>🎮 Reto: Atención al Cliente</h1>
+        <p>Demuestra tus habilidades administrativas. Tienes 90 segundos por pregunta.</p>
+        <p><strong>Reglas:</strong> Para aprobar necesitas al menos un 80% (12/15). Tienes un máximo de 2 intentos.</p>
+        <button class="btn" onclick="startGame()">Comenzar Examen</button>
+    </div>
+
+    <div id="question-screen" class="hidden">
+        <div class="stats">
+            <span id="question-counter">Pregunta: 1/15</span>
+            <span id="score-counter">Aciertos: 0</span>
+            <span id="attempt-counter">Intento: 1/2</span>
+        </div>
+        <div id="timer-bar"><div id="timer-progress"></div></div>
+        <h2 id="question-text">Pregunta...</h2>
+        <div id="options-container"></div>
+        
+        <div id="feedback-box" class="hidden"></div>
+        <button id="next-btn" class="btn hidden" onclick="nextQuestion()">Siguiente Pregunta</button>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h1 id="final-title">¡Examen Terminado!</h1>
+        <h2 id="final-score">Tu puntuación: 0/15 (0%)</h2>
+        <p id="final-message"></p>
+        <button id="retry-btn" class="btn hidden" onclick="resetGame()">Intentar de nuevo</button>
+    </div>
+</div>
+
+<script>
+    const allQuestions = [
+        {
+            q: "Cuando un cliente presenta una reclamación legítima y está visiblemente alterado, ¿cuál debe ser tu primera acción?",
+            options: [
+                "Escuchar activamente sin interrumpir, validar su emoción y mantener empatía.",
+                "Interrumpirlo para aclarar las políticas limitantes de la empresa.",
+                "Pedirle de forma tajante que se calme antes de proceder.",
+                "Remitirlo de inmediato al supervisor para no perder tiempo."
+            ],
+            correct: 0,
+            motivational: "¡Excelente! La empatía desactiva la hostilidad y te permite liderar la situación.",
+            comic: "¡Ups! Decirle 'cálmese' a alguien enojado es como apagar un incendio con gasolina. ¡Más tacto administrativo la próxima vez!"
+        },
+        {
+            q: "¿Qué indicador (KPI) mide el porcentaje de problemas que un cliente resuelve desde su primer contacto?",
+            options: ["NPS (Net Promoter Score)", "CSAT (Customer Satisfaction Score)", "FCR (First Contact Resolution)", "CES (Customer Effort Score)"],
+            correct: 2,
+            motivational: "¡Exacto! El FCR es clave para la eficiencia operativa. ¡Tienes mente de analista!",
+            comic: "¡Cuidado! Te confundiste de sopa de letras. FCR significa Resolución en el Primer Contacto. ¡No dejes que los acrónimos te dominen!"
+        },
+        {
+            q: "Un usuario lleva 3 días sin internet. Detectas que es una avería masiva que tardará 24 horas más. ¿Qué respondes?",
+            options: [
+                "El daño es general, no es culpa nuestra. Espere a mañana.",
+                "Lamentamos el inconveniente. Identificamos la falla; el equipo trabaja en ello y estimamos 24 horas para la solución.",
+                "Cuelgue y vuelva a llamar en la tarde a ver si ya hay sistema.",
+                "Reinicie su módem cada dos horas por si acaso."
+            ],
+            correct: 1,
+            motivational: "¡Brillante! Asumiste la responsabilidad corporativa sin dar falsas esperanzas.",
+            comic: "¡Ay no! Si le dices al cliente que lo siga intentando o que 'no es tu culpa', lo único que lograrás es que cancele el servicio."
+        },
+        {
+            q: "¿Cómo se define el concepto de 'Cliente Interno'?",
+            options: [
+                "Usuarios VIP que compran presencialmente.",
+                "Auditores que revisan los procesos.",
+                "Proveedores de materias primas.",
+                "Colaboradores, compañeros y departamentos de la misma empresa."
+            ],
+            correct: 3,
+            motivational: "¡Muy bien! Si el equipo interno no funciona, el cliente externo lo sufrirá.",
+            comic: "¡Error de cálculo! Tu cliente interno es el compañero del escritorio de al lado que te está esperando para terminar su informe."
+        },
+        {
+            q: "En la atención presencial, ¿qué porcentaje del impacto total se atribuye a la comunicación no verbal?",
+            options: ["Menos del 10%", "Exactamente el 100%", "El 25%", "Más del 50%"],
+            correct: 3,
+            motivational: "¡Correcto! Tu postura y mirada hablan mucho antes de que digas 'Buenos días'.",
+            comic: "¡Te equivocaste! Si las palabras lo fueran todo, nos reemplazarían a todos por correos electrónicos automáticos."
+        },
+        {
+            q: "Una clienta exige cambiar un vestido manchado y con olor a perfume. Las políticas lo prohíben. ¿Qué haces?",
+            options: [
+                "Le gritas en el pasillo que ya lo usó y quiere engañarte.",
+                "Señalas la política y explicas con firmeza y educación que el uso impide el cambio.",
+                "Lo cambias por miedo al escándalo y lo pagas de tu bolsillo.",
+                "Llamas a la policía por intento de fraude."
+            ],
+            correct: 1,
+            motivational: "¡Magistral! Aplicaste asertividad perfecta: defendiste la norma sin perder la clase.",
+            comic: "¡Catástrofe administrativa! O rompiste la regla y perdiste dinero, o causaste un escándalo en la tienda. ¡Mantén la cordura!"
+        },
+        {
+            q: "Verdadero o Falso: 'La técnica de asertividad obliga a darle siempre la razón al usuario, aunque viole las políticas'.",
+            options: ["Verdadero", "Falso"],
+            correct: 1,
+            motivational: "¡Bien pensado! La asertividad es respeto, no sumisión a caprichos.",
+            comic: "¡Falso de toda falsedad! Si les das la razón en todo, quebrarás la empresa antes de la hora del almuerzo."
+        },
+        {
+            q: "Verdadero o Falso: 'El costo de captar un cliente nuevo es mucho más alto que el de fidelizar a uno actual'.",
+            options: ["Verdadero", "Falso"],
+            correct: 0,
+            motivational: "¡Totalmente! Retener es la base de la rentabilidad financiera.",
+            comic: "¡Los números no cuadran! Perder a un cliente que ya te compraba te saldrá carísimo en publicidad para buscar uno nuevo."
+        },
+        {
+            q: "Las frases cortas negativas como 'No se puede' o 'Está prohibido' se denominan expresiones _________.",
+            options: ["Limitantes", "Asertivas", "Fidelizadas", "Sinergias"],
+            correct: 0,
+            motivational: "¡Exacto! Tachar estas 'palabras negras' de tu vocabulario es vital.",
+            comic: "¡Fallaste! Se llaman limitantes porque le ponen un muro de ladrillos automático a la experiencia del cliente."
+        },
+        {
+            q: "En el ciclo PHVA, ¿a qué fase corresponde 'Monitorear llamadas y tabular encuestas'?",
+            options: ["Planear", "Hacer", "Verificar", "Actuar"],
+            correct: 2,
+            motivational: "¡Correcto! Verificar es fundamental para la mejora continua del servicio.",
+            comic: "¡Te saltaste un paso administrativo! Monitorear es verificar si la teoría realmente está funcionando en la práctica."
+        },
+        {
+            q: "Rol Play: Un paciente rural llega tarde y el sistema bloqueó su cita. ¿Qué haces?",
+            options: [
+                "Lo ignoras para evitar peleas.",
+                "Le echas la culpa por no salir antes y lo reprogramas para un mes.",
+                "Interrumpes al médico para que lo atienda ya.",
+                "Explicas la regla del sistema con empatía y ofreces reubicarlo si un paciente falta hoy."
+            ],
+            correct: 3,
+            motivational: "¡Qué gran gestión humana y técnica! Equilibraste la norma con la empatía.",
+            comic: "¡Diagnóstico equivocado! Administrar en salud requiere corazón, no puedes ser tan robótico ni saltarte la agenda del médico."
+        },
+        {
+            q: "Rol Play: Un mecánico nota que en su caja de repuestos falta una pieza. Se enoja mucho. Es la última caja. ¿Qué haces?",
+            options: [
+                "Le dices que él firmó la salida y ya no es tu problema.",
+                "Pides la pieza a otra sucursal con envío urgente usando la red de inventarios.",
+                "Sacas un repuesto de la basura y lo disimulas.",
+                "Le gritas también que se vaya a la competencia."
+            ],
+            correct: 1,
+            motivational: "¡Gran uso de los recursos logísticos! Salvaste la venta y calmaste al cliente.",
+            comic: "¡Freno de emergencia! Pelear o darle piezas dañadas es la receta perfecta para una demanda y un despido."
+        },
+        {
+            q: "Rol Play: Cortaron la luz de un local, pero el cliente pagó hace dos horas y muestra el comprobante. Está furioso.",
+            options: [
+                "Verificas el pago, emites orden de reconexión urgente e informas el tiempo real de espera.",
+                "Le dices que las transferencias tardan 48 horas y que compre velas.",
+                "Te escondes bajo el módulo hasta que se vaya.",
+                "Le dices que vaya por la calle buscando a la cuadrilla técnica."
+            ],
+            correct: 0,
+            motivational: "¡Solución ejecutiva! Activaste los canales correctos bajo presión.",
+            comic: "¿Esconderte o mandarlo a comprar velas? ¡No! Eres el administrador de servicios, tu deber es acelerar los flujos internos."
+        },
+        {
+            q: "Rol Play: En la 'Caja Rápida' (máx 5 productos), alguien se mete con 40. La fila se queja. ¿Qué haces?",
+            options: [
+                "Pasas los 40 productos en silencio y agachas la cabeza.",
+                "Le tiras los productos al piso para que se vaya.",
+                "Mantienes la autoridad cortés: pides respetar el límite y lo redireccionas a otra caja.",
+                "Lloras por el micrófono pidiendo ayuda."
+            ],
+            correct: 2,
+            motivational: "¡Liderazgo puro! Hiciste respetar tu espacio de trabajo diplomáticamente.",
+            comic: "¡Perdiste el control de la fila! Si premias al infractor, castigas a todos los clientes buenos que sí respetaron la norma."
+        },
+        {
+            q: "¿Qué software centraliza todo el historial de los clientes para brindar servicio personalizado?",
+            options: ["Spreadsheet sin conexión", "CRM (Customer Relationship Management)", "Software de diseño", "Una libreta bajo llave"],
+            correct: 1,
+            motivational: "¡Totalmente correcto! El CRM es el cerebro de las operaciones modernas.",
+            comic: "¡Regresaste al siglo pasado! Las libretas son románticas, pero no escalan ni automatizan recordatorios. ¡Actualízate!"
+        }
+    ];
+
+    let currentQuestions = [];
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let attempts = 1;
+    const maxAttempts = 2;
+    const passingScore = 12; // 80% de 15
+    const timeLimit = 90; // segundos
+    let timeLeft = timeLimit;
+    let timerInterval;
+
+    // Elementos del DOM
+    const startScreen = document.getElementById('start-screen');
+    const questionScreen = document.getElementById('question-screen');
+    const endScreen = document.getElementById('end-screen');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const feedbackBox = document.getElementById('feedback-box');
+    const nextBtn = document.getElementById('next-btn');
+    const timerProgress = document.getElementById('timer-progress');
+    
+    function shuffleArray(array) {
+        let currentIndex = array.length, randomIndex;
+        while (currentIndex != 0) {
+            randomIndex = Math.floor(Math.random() * currentIndex);
+            currentIndex--;
+            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+        return array;
+    }
+
+    function startGame() {
+        // Preparar array de preguntas
+        currentQuestions = shuffleArray([...allQuestions]);
+        currentQuestionIndex = 0;
+        score = 0;
+        
+        document.getElementById('attempt-counter').innerText = `Intento: ${attempts}/${maxAttempts}`;
+        
+        startScreen.classList.add('hidden');
+        endScreen.classList.add('hidden');
+        questionScreen.classList.remove('hidden');
+        
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = currentQuestions[currentQuestionIndex];
+        questionText.innerText = q.q;
+        document.getElementById('question-counter').innerText = `Pregunta: ${currentQuestionIndex + 1}/15`;
+        document.getElementById('score-counter').innerText = `Aciertos: ${score}`;
+        
+        optionsContainer.innerHTML = '';
+        feedbackBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        
+        // Cargar opciones
+        q.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => selectAnswer(index);
+            optionsContainer.appendChild(btn);
+        });
+
+        startTimer();
+    }
+
+    function startTimer() {
+        timeLeft = timeLimit;
+        updateTimerBar();
+        clearInterval(timerInterval);
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerBar();
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                handleTimeout();
+            }
+        }, 1000);
+    }
+
+    function updateTimerBar() {
+        const percentage = (timeLeft / timeLimit) * 100;
+        timerProgress.style.width = percentage + '%';
+        
+        if (percentage < 20) {
+            timerProgress.classList.add('time-warning');
+        } else {
+            timerProgress.classList.remove('time-warning');
+        }
+    }
+
+    function selectAnswer(selectedIndex) {
+        clearInterval(timerInterval);
+        
+        // Deshabilitar botones
+        const buttons = optionsContainer.getElementsByClassName('option-btn');
+        for (let btn of buttons) {
+            btn.disabled = true;
+            btn.style.cursor = 'not-allowed';
+        }
+
+        const q = currentQuestions[currentQuestionIndex];
+        const isCorrect = selectedIndex === q.correct;
+        
+        showFeedback(isCorrect, q);
+    }
+
+    function handleTimeout() {
+        const buttons = optionsContainer.getElementsByClassName('option-btn');
+        for (let btn of buttons) {
+            btn.disabled = true;
+        }
+        
+        const q = currentQuestions[currentQuestionIndex];
+        feedbackBox.innerText = "¡Se acabó el tiempo! " + q.comic;
+        feedbackBox.className = 'feedback-wrong';
+        feedbackBox.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+    }
+
+    function showFeedback(isCorrect, q) {
+        if (isCorrect) {
+            score++;
+            document.getElementById('score-counter').innerText = `Aciertos: ${score}`;
+            feedbackBox.innerText = q.motivational;
+            feedbackBox.className = 'feedback-correct';
+        } else {
+            feedbackBox.innerText = q.comic;
+            feedbackBox.className = 'feedback-wrong';
+        }
+        
+        // Resaltar la correcta
+        const buttons = optionsContainer.getElementsByClassName('option-btn');
+        buttons[q.correct].style.backgroundColor = '#d4edda';
+        buttons[q.correct].style.borderColor = '#28a745';
+        
+        if (!isCorrect) {
+            // Si hay un índice seleccionado, ponerlo rojo (el timeout pasa undefined)
+            // Lógica manejada indirectamente
+        }
+
+        feedbackBox.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < currentQuestions.length) {
+            loadQuestion();
+        } else {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        questionScreen.classList.add('hidden');
+        endScreen.classList.remove('hidden');
+        
+        const percentage = Math.round((score / allQuestions.length) * 100);
+        document.getElementById('final-score').innerText = `Tu puntuación: ${score}/15 (${percentage}%)`;
+        
+        const finalMessage = document.getElementById('final-message');
+        const retryBtn = document.getElementById('retry-btn');
+        
+        if (score >= passingScore) {
+            document.getElementById('final-title').innerText = "¡Felicitaciones, Aprobaste! 🎉";
+            finalMessage.innerText = "Tienes un nivel administrativo excelente. Demostraste gran habilidad para manejar el estrés, aplicar asertividad y proponer soluciones. ¡Sigue preparándote así!";
+            retryBtn.classList.add('hidden');
+        } else {
+            document.getElementById('final-title').innerText = "Examen Reprobado ❌";
+            if (attempts < maxAttempts) {
+                finalMessage.innerText = "Te ha faltado poco. Recuerda: empatía primero, luego las normas. Repasa los conceptos y usa tu segundo intento.";
+                retryBtn.innerText = "Intentar de nuevo (Intento 2 de 2)";
+                retryBtn.classList.remove('hidden');
+            } else {
+                finalMessage.innerText = "Has agotado tus intentos. No te desanimes, la gestión administrativa requiere práctica constante. Revisa el material de estudio y prepárate para la próxima.";
+                retryBtn.classList.add('hidden');
+            }
+        }
+    }
+
+    function resetGame() {
+        attempts++;
+        startGame();
+    }
+</script>
+
+</body>
+</html>
